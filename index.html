@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reel Rank — IMDb Top 250 Scraper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --void: #0c0a08;
+    --screen: #161310;
+    --celluloid: #211c17;
+    --film-line: #3a322a;
+    --marquee: #e8b94e;
+    --marquee-dim: #8a6f30;
+    --paper: #f4ece0;
+    --paper-dim: #b8aa96;
+    --crimson: #b5483f;
+    --green-go: #6fae6f;
+    --radius: 3px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--void);
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(232,185,78,0.07), transparent),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 3px);
+    color: var(--paper);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    padding: 0 0 80px;
+  }
+
+  ::selection { background: var(--marquee); color: var(--void); }
+
+  /* ---------- HEADER / MARQUEE ---------- */
+  header {
+    border-bottom: 1px solid var(--film-line);
+    padding: 36px 24px 28px;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    background: repeating-linear-gradient(90deg, var(--marquee) 0 10px, transparent 10px 20px);
+    opacity: 0.5;
+  }
+  .header-inner {
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--marquee-dim);
+    margin-bottom: 10px;
+  }
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-optical-sizing: auto;
+    font-size: clamp(34px, 6vw, 56px);
+    line-height: 0.98;
+    margin: 0 0 8px;
+    color: var(--paper);
+    letter-spacing: -0.01em;
+  }
+  h1 em {
+    font-style: italic;
+    color: var(--marquee);
+  }
+  .subhead {
+    color: var(--paper-dim);
+    font-size: 13.5px;
+    max-width: 560px;
+    line-height: 1.6;
+  }
+
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* ---------- CONTROL DECK ---------- */
+  .deck {
+    margin-top: 28px;
+    background: var(--screen);
+    border: 1px solid var(--film-line);
+    border-radius: var(--radius);
+    padding: 20px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    align-items: end;
+  }
+  .field-group { display: flex; gap: 14px; flex-wrap: wrap; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--paper-dim);
+  }
+  select, input[type=number] {
+    background: var(--celluloid);
+    border: 1px solid var(--film-line);
+    color: var(--paper);
+    padding: 8px 10px;
+    border-radius: var(--radius);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    min-width: 130px;
+  }
+  select:focus, input:focus, button:focus-visible {
+    outline: 2px solid var(--marquee);
+    outline-offset: 1px;
+  }
+  .toggle-row { display: flex; align-items: center; gap: 8px; padding-top: 18px; }
+  .toggle-row input { accent-color: var(--marquee); width: 16px; height: 16px; }
+  .toggle-row label { font-size: 12px; color: var(--paper-dim); }
+
+  button.primary {
+    background: var(--marquee);
+    color: var(--void);
+    border: none;
+    padding: 11px 22px;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.15s ease;
+    white-space: nowrap;
+  }
+  button.primary:hover { background: #f4c968; transform: translateY(-1px); }
+  button.primary:active { transform: translateY(0); }
+  button.primary:disabled {
+    background: var(--film-line);
+    color: var(--paper-dim);
+    cursor: progress;
+    transform: none;
+  }
+
+  .status-line {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--paper-dim);
+    min-height: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .status-line.error { color: var(--crimson); }
+  .status-line.ok { color: var(--green-go); }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: currentColor;
+    animation: pulse 1.2s infinite ease-in-out;
+  }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  /* ---------- TOOLBAR ---------- */
+  .toolbar {
+    margin-top: 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .toolbar h2 {
+    font-family: 'Fraunces', serif;
+    font-size: 20px;
+    font-weight: 600;
+    margin: 0;
+    color: var(--paper);
+  }
+  .toolbar h2 .count {
+    color: var(--marquee-dim);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .tools-right { display: flex; gap: 10px; align-items: center; }
+  input#search {
+    background: var(--screen);
+    border: 1px solid var(--film-line);
+    color: var(--paper);
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    width: 200px;
+  }
+  button.ghost {
+    background: transparent;
+    border: 1px solid var(--film-line);
+    color: var(--paper-dim);
+    padding: 8px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  button.ghost:hover { border-color: var(--marquee-dim); color: var(--marquee); }
+
+  /* ---------- TABLE ---------- */
+  .reel {
+    margin-top: 16px;
+    border: 1px solid var(--film-line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    text-align: left;
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--paper-dim);
+    padding: 12px 16px;
+    background: var(--celluloid);
+    border-bottom: 1px solid var(--film-line);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  thead th:hover { color: var(--marquee); }
+  thead th.active { color: var(--marquee); }
+  thead th .arrow { font-size: 9px; margin-left: 4px; opacity: 0.7; }
+
+  tbody tr {
+    border-bottom: 1px solid var(--film-line);
+    transition: background 0.1s ease;
+  }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(232,185,78,0.045); }
+
+  td { padding: 12px 16px; font-size: 13.5px; vertical-align: middle; }
+
+  .rank-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px; height: 30px;
+    border: 1px solid var(--marquee-dim);
+    border-radius: 50%;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--marquee);
+    flex-shrink: 0;
+  }
+  td.title-cell { font-family: 'Fraunces', serif; font-size: 15.5px; color: var(--paper); }
+  td.year-cell { color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+  .rating-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .rating-pill::before { content: "★"; color: var(--marquee); font-size: 11px; }
+
+  .empty-state {
+    padding: 60px 24px;
+    text-align: center;
+    color: var(--paper-dim);
+  }
+  .empty-state .reel-icon { font-size: 32px; margin-bottom: 12px; opacity: 0.5; }
+  .empty-state p { font-size: 13px; line-height: 1.6; max-width: 380px; margin: 0 auto; }
+
+  footer {
+    max-width: 960px;
+    margin: 40px auto 0;
+    padding: 20px 24px 0;
+    border-top: 1px solid var(--film-line);
+    color: var(--paper-dim);
+    font-size: 11px;
+    line-height: 1.7;
+  }
+  footer code {
+    background: var(--celluloid);
+    padding: 1px 5px;
+    border-radius: 2px;
+    color: var(--marquee-dim);
+  }
+
+  @media (max-width: 640px) {
+    .deck { grid-template-columns: 1fr; }
+    .toolbar { flex-direction: column; align-items: flex-start; }
+    input#search { width: 100%; }
+    td, thead th { padding: 10px 10px; font-size: 12.5px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dot { animation: none; }
+    button.primary:hover { transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="eyebrow">Browser Automation · Selenium + Flask</div>
+    <h1>Reel <em>Rank</em></h1>
+    <p class="subhead">A dynamic scraper for IMDb's Top 250 — pulls title, year, and rating straight off the rendered page, then files it away on a CSV reel you can sort, search, and take with you.</p>
+  </div>
+</header>
+
+<main>
+  <section class="deck">
+    <div class="field-group">
+      <div class="field">
+        <label for="mode">Source</label>
+        <select id="mode">
+          <option value="sample">Sample data (instant)</option>
+          <option value="live">Live IMDb scrape</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="limit">Limit</label>
+        <select id="limit">
+          <option value="">All available</option>
+          <option value="10">Top 10</option>
+          <option value="25">Top 25</option>
+          <option value="50">Top 50</option>
+          <option value="100">Top 100</option>
+        </select>
+      </div>
+      <div class="toggle-row" id="headlessRow">
+        <input type="checkbox" id="headless" checked>
+        <label for="headless">Headless browser</label>
+      </div>
+    </div>
+    <button class="primary" id="runBtn">Run Scrape</button>
+  </section>
+  <div class="status-line" id="status"></div>
+
+  <div class="toolbar">
+    <h2>Results <span class="count" id="resultCount"></span></h2>
+    <div class="tools-right">
+      <input type="text" id="search" placeholder="Filter by title…">
+      <button class="ghost" id="downloadBtn">Download CSV</button>
+    </div>
+  </div>
+
+  <div class="reel">
+    <table id="resultsTable" style="display:none;">
+      <thead>
+        <tr>
+          <th data-key="rank" style="width:70px;">Rank <span class="arrow"></span></th>
+          <th data-key="title">Title <span class="arrow"></span></th>
+          <th data-key="year" style="width:90px;">Year <span class="arrow"></span></th>
+          <th data-key="rating" style="width:90px;">Rating <span class="arrow"></span></th>
+        </tr>
+      </thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+    <div class="empty-state" id="emptyState">
+      <div class="reel-icon">◎</div>
+      <p>No reel loaded yet. Run a scrape above — sample data returns instantly, or pull a live snapshot straight from IMDb's Top 250 chart.</p>
+    </div>
+  </div>
+
+  <footer>
+    API base: <code id="apiBaseDisplay"></code> · Edit <code>API_BASE</code> at the top of this file's script if your backend runs elsewhere.<br>
+    Live mode requires the Flask backend to have Chrome + ChromeDriver available and outbound network access to imdb.com.
+  </footer>
+</main>
+
+<script>
+  // ---- Configuration ----
+  // Point this at your running Flask backend (see backend/app.py).
+  const API_BASE = "http://127.0.0.1:5000";
+  document.getElementById("apiBaseDisplay").textContent = API_BASE;
+
+  // ---- State ----
+  let currentFilename = null;
+  let currentData = [];
+  let sortKey = "rank";
+  let sortAsc = true;
+
+  // ---- Elements ----
+  const runBtn = document.getElementById("runBtn");
+  const modeSel = document.getElementById("mode");
+  const limitSel = document.getElementById("limit");
+  const headlessRow = document.getElementById("headlessRow");
+  const headlessChk = document.getElementById("headless");
+  const statusEl = document.getElementById("status");
+  const table = document.getElementById("resultsTable");
+  const tbody = document.getElementById("resultsBody");
+  const emptyState = document.getElementById("emptyState");
+  const resultCount = document.getElementById("resultCount");
+  const searchInput = document.getElementById("search");
+  const downloadBtn = document.getElementById("downloadBtn");
+
+  modeSel.addEventListener("change", () => {
+    headlessRow.style.opacity = modeSel.value === "live" ? "1" : "0.4";
+    headlessChk.disabled = modeSel.value !== "live";
+  });
+  headlessRow.style.opacity = "0.4";
+  headlessChk.disabled = true;
+
+  function setStatus(text, kind) {
+    statusEl.className = "status-line" + (kind ? " " + kind : "");
+    statusEl.innerHTML = kind === "running"
+      ? `<span class="dot"></span> ${text}`
+      : text;
+  }
+
+  function renderRows(rows) {
+    tbody.innerHTML = "";
+    if (!rows.length) {
+      table.style.display = "none";
+      emptyState.style.display = "block";
+      emptyState.querySelector("p").textContent = "No titles match your filter. Try a different search term.";
+      return;
+    }
+    table.style.display = "table";
+    emptyState.style.display = "none";
+
+    for (const m of rows) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><span class="rank-badge">${m.rank ?? "—"}</span></td>
+        <td class="title-cell">${escapeHtml(m.title ?? "Untitled")}</td>
+        <td class="year-cell">${m.year ?? "—"}</td>
+        <td><span class="rating-pill">${m.rating != null ? Number(m.rating).toFixed(1) : "—"}</span></td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function applySortAndFilter() {
+    let rows = [...currentData];
+    const q = searchInput.value.trim().toLowerCase();
+    if (q) rows = rows.filter(r => (r.title || "").toLowerCase().includes(q));
+
+    rows.sort((a, b) => {
+      let av = a[sortKey], bv = b[sortKey];
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      if (typeof av === "string") { av = av.toLowerCase(); bv = bv.toLowerCase(); }
+      if (av < bv) return sortAsc ? -1 : 1;
+      if (av > bv) return sortAsc ? 1 : -1;
+      return 0;
+    });
+
+    resultCount.textContent = rows.length ? `· ${rows.length} title${rows.length === 1 ? "" : "s"}` : "";
+    renderRows(rows);
+  }
+
+  document.querySelectorAll("thead th[data-key]").forEach(th => {
+    th.addEventListener("click", () => {
+      const key = th.dataset.key;
+      if (sortKey === key) { sortAsc = !sortAsc; } else { sortKey = key; sortAsc = true; }
+      document.querySelectorAll("thead th").forEach(h => {
+        h.classList.remove("active");
+        h.querySelector(".arrow").textContent = "";
+      });
+      th.classList.add("active");
+      th.querySelector(".arrow").textContent = sortAsc ? "▲" : "▼";
+      applySortAndFilter();
+    });
+  });
+
+  searchInput.addEventListener("input", applySortAndFilter);
+
+  downloadBtn.addEventListener("click", () => {
+    if (!currentFilename) {
+      setStatus("Run a scrape first, then download its CSV.", "error");
+      return;
+    }
+    window.open(`${API_BASE}/api/download/${currentFilename}`, "_blank");
+  });
+
+  async function pollJob(jobId) {
+    while (true) {
+      await new Promise(r => setTimeout(r, 1500));
+      const res = await fetch(`${API_BASE}/api/scrape/status/${jobId}`);
+      if (!res.ok) throw new Error("Lost track of the scrape job.");
+      const job = await res.json();
+      if (job.status === "completed") return job;
+      if (job.status === "failed") throw new Error(job.error || "Scrape failed.");
+      setStatus(`Scrape in progress… (${job.status})`, "running");
+    }
+  }
+
+  async function loadRun(filename) {
+    const res = await fetch(`${API_BASE}/api/runs/${filename}`);
+    if (!res.ok) throw new Error("Could not load results for that run.");
+    const json = await res.json();
+    currentFilename = filename;
+    currentData = json.data;
+    sortKey = "rank"; sortAsc = true;
+    document.querySelectorAll("thead th").forEach(h => h.querySelector(".arrow").textContent = "");
+    document.querySelector('thead th[data-key="rank"]').classList.add("active");
+    document.querySelector('thead th[data-key="rank"] .arrow').textContent = "▲";
+    applySortAndFilter();
+  }
+
+  runBtn.addEventListener("click", async () => {
+    runBtn.disabled = true;
+    searchInput.value = "";
+    const mode = modeSel.value;
+    const limit = limitSel.value ? parseInt(limitSel.value, 10) : null;
+    const headless = headlessChk.checked;
+
+    try {
+      setStatus(mode === "sample" ? "Loading sample reel…" : "Launching Chrome and loading IMDb…", "running");
+
+      const res = await fetch(`${API_BASE}/api/scrape`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode, limit, headless })
+      });
+
+      if (!res.ok && res.status !== 202) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `Request failed (${res.status})`);
+      }
+
+      const data = await res.json();
+
+      let filename = data.filename;
+      if (res.status === 202 && data.job_id) {
+        setStatus("Live scrape queued — this can take 20–60 seconds…", "running");
+        const job = await pollJob(data.job_id);
+        filename = job.filename;
+      }
+
+      await loadRun(filename);
+      setStatus(`Loaded ${currentData.length} titles from ${filename}.`, "ok");
+    } catch (e) {
+      setStatus(e.message || "Something went wrong while scraping.", "error");
+    } finally {
+      runBtn.disabled = false;
+    }
+  });
+
+  // Auto-load the most recent run on page load, if one exists.
+  (async function init() {
+    try {
+      const res = await fetch(`${API_BASE}/api/runs`);
+      if (!res.ok) return;
+      const runs = await res.json();
+      if (runs.length) {
+        await loadRun(runs[0].filename);
+        setStatus(`Loaded most recent run: ${runs[0].filename}`, "ok");
+      }
+    } catch (e) {
+      setStatus("Backend not reachable yet — start the Flask server, then refresh.", "error");
+    }
+  })();
+</script>
+
+</body>
+</html>
